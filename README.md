@@ -131,6 +131,83 @@ results = RollingEvaluator(cfg).evaluate(X, y, fold_step=14, verbose=False)
 print(results.summary)
 ```
 
+## BentoML Service
+
+The repository also includes a BentoML inference service in `service.py`.
+
+Required environment variables:
+
+- `DATABASE_URL`
+- `MODEL_VERSION`
+- optional `DEVICE`
+
+Expected artifact layout:
+
+- `model/<hospital_id>/<MODEL_VERSION>-<YYYYMMDD>/s11_model.pth`
+- `model/<hospital_id>/<MODEL_VERSION>-<YYYYMMDD>/s04_model.pth`
+- `model/<hospital_id>/<MODEL_VERSION>-<YYYYMMDD>/x_columns.json`
+- `model/<hospital_id>/<MODEL_VERSION>-<YYYYMMDD>/target_drug_ids.json`
+
+At request time, the service selects the latest valid dated folder for the requested
+`hospital_id` and active `MODEL_VERSION`.
+
+`POST /predict` is summary-only:
+
+- it does not return the forecast matrix
+- it automatically trains a missing or stale hospital bundle when needed
+- it writes `prediction`, `prediction_upper`, and `prediction_lower` rows into
+  `inventory`
+- reruns replace prior prediction rows for the same hospital and forecast date range
+
+Backfill training requests can be generated with:
+
+```bash
+uv run python generate_training_requests.py HOSP0001 1.0.0 2024-12-31
+```
+
+This emits Monday-snapped training request payloads using the 730-day training window
+and the age-guard cadence defined in `lavar.scheduling`.
+
+Train one request directly:
+
+```bash
+uv run python train_model.py \
+  --hospital-id HOSP0001 \
+  --model-version 1.0.0 \
+  --training-start-date 2018-01-06 \
+  --training-end-date 2020-01-05 \
+  --prediction-start-date 2020-01-06
+```
+
+Backfill all missing bundles up to a known date:
+
+```bash
+uv run python bootstrap_models.py HOSP0001 1.0.0 2024-12-31
+```
+
+Local startup:
+
+```bash
+uv sync
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/hecon"
+export MODEL_VERSION="1.0.0"
+export DEVICE="cpu"
+uv run bentoml serve service:LAVAREnsembleService --reload
+```
+
+Prediction request shape:
+
+```bash
+curl -X POST http://localhost:3000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "request": {
+      "hospital_id": "HOSP0001",
+      "prediction_start_date": "2020-01-06"
+    }
+  }'
+```
+
 Builder-style configuration is also available:
 
 ```python

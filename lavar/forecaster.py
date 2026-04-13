@@ -229,7 +229,7 @@ class LAVARForecaster:
             y_recent_t = self._to_tensor(y_recent).to(dev)
             k = min(zero_gate_k, y_recent_t.shape[0])
             recent_sum = y_recent_t[-k:].sum(dim=0)  # (Dy,)
-            zero_mask = (recent_sum == 0)  # (Dy,) bool
+            zero_mask = recent_sum == 0  # (Dy,) bool
             y_hat_full[:, zero_mask] = 0.0
 
         if cfg.forecast_round_to_int:
@@ -268,8 +268,12 @@ class LAVARForecaster:
         torch.save(state, path)
 
     @classmethod
-    def load(cls, path: str) -> "LAVARForecaster":
-        state = torch.load(path, weights_only=False)
+    def load(
+        cls,
+        path: str,
+        map_location: str | torch.device | None = None,
+    ) -> "LAVARForecaster":
+        state = torch.load(path, map_location=map_location, weights_only=False)
         cfg = LAVARConfig(**state["config"])
         forecaster = cls(config=cfg)
 
@@ -298,6 +302,9 @@ class LAVARForecaster:
                 transition_order=cfg.dyn_p,
                 encoder_hidden_dims=cfg.encoder_hidden,
                 decoder_hidden_dims=cfg.decoder_hidden,
+                dynamics_type=cfg.latent_dynamics_type,
+                dynamics_gru_hidden_dim=cfg.dynamics_gru_hidden_dim,
+                encoder_dropout=cfg.encoder_dropout,
             )
             forecaster._lavar.load_state_dict(state["lavar_state"])
 

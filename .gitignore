@@ -217,8 +217,13 @@ __marimo__/
 
 # Data
 data/
+context/
 
 # Environment variables
 .env
 .env.*
 !.env.example
+
+# Model
+model/
+*.pth

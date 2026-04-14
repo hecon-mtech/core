@@ -159,14 +159,14 @@ At request time, the service selects the latest valid dated folder for the reque
   `inventory`
 - reruns replace prior prediction rows for the same hospital and forecast date range
 
-Backfill training requests can be generated with:
+Weekly Monday `POST /predict` requests can be generated with:
 
 ```bash
 uv run python generate_training_requests.py HOSP0001 1.0.0 2024-12-31
 ```
 
-This emits Monday-snapped training request payloads using the 730-day training window
-and the age-guard cadence defined in `lavar.scheduling`.
+This prints `curl` commands with `prediction_start_date` on a Monday cadence.
+Add `--execute` to actually call the endpoint and print per-request timing.
 
 Train one request directly:
 
